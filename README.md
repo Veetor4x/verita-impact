@@ -46,7 +46,7 @@ npm test                         # unit tests, no network
 BASE_URL=http://localhost:8080 npm run cases   # live questions -> docs/TESTS.md
 npm run check                    # validates miner.yaml, prints its sha256
 ```
-Render: build `npm ci --include=dev && npm run build`, start `npm start`, set `SEC_CONTACT_EMAIL` in the service's environment. If the service gets a URL other than the `base_url` in `miner.yaml`, change it there **before** registering: that changes the sha256.
+Hosted on Vercel: import the repo (it detects Express in `src/index.ts`; `vercel.json` ships `miner.yaml` with it) and set `SEC_CONTACT_EMAIL`. If the service gets a URL other than the `base_url` in `miner.yaml`, change it there **before** registering: that changes the sha256.
 
 ## Data sources and licences
 

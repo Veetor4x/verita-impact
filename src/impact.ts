@@ -1,5 +1,6 @@
 // "Price move after filing" for cyber filings. No free share-price source we checked allows a public service to show its data
 // (see README), so every price number is null with a reason. The peer list (same SIC code) is SEC data and is real.
+import { waitUntil } from '@vercel/functions';
 import { tickerIndex } from './companies.js';
 import { secText } from './sec.js';
 
@@ -35,6 +36,7 @@ export async function findPeers(sic: string | null, self: number, waitMs: number
   if (!hit || Date.now() - hit.at > 7 * DAY) {
     hit = { at: Date.now(), done: loadSic(sic) }; const mine = hit; lists.set(sic, hit);
     hit.done.catch(() => { if (lists.get(sic) === mine) lists.delete(sic); });
+    waitUntil(hit.done.catch(() => {})); // Vercel pauses the process after an answer: keep it alive until this list has loaded. Does nothing elsewhere.
   }
   let t: NodeJS.Timeout;
   const late = new Promise<null>((r) => { t = setTimeout(() => r(null), waitMs); });

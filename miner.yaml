@@ -8,7 +8,7 @@ description: >-
   company name, ticker or CIK, read live from SEC EDGAR, with no LLM and no third-party API.
   Returns form, filing date, acceptance time, 8-K items and document URL. Flags 8-K Item 1.05
   cybersecurity filings, and lists possible cyber disclosures under Item 8.01 separately as unconfirmed.
-base_url: https://verita-impact.onrender.com
+base_url: https://verita-impact.vercel.app
 
 docs:
   website: https://github.com/Veetor4x/verita-impact
