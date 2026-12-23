@@ -1,0 +1,32 @@
+{
+  "name": "verita-impact",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Telegraph miner: REGULATORY_FILING_MONITOR_GENERAL from SEC EDGAR, with cyber filings flagged. No LLM, no API keys.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "check": "tsx scripts/check-yaml.ts",
+    "test": "tsx --test test/*.test.ts",
+    "cases": "tsx scripts/run-cases.ts"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.20.8",
+    "js-yaml": "^4.3.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "viem": "^2.58.15"
+  }
+}

@@ -1,0 +1,98 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildIndex, matchListed, nameTokens, parseCompanySearch } from '../src/companies.js';
+import { cyberSentence, htmlToText } from '../src/cyber.js';
+import { easternTime, filingUrl, fiscalOf, matches, type Row } from '../src/filings.js';
+import { parseAsk, stripFilingWords } from '../src/question.js';
+
+const T = '2026-12-23';
+const ask = (form: string, period: string, rest = '') => parseAsk(form, period, rest, T);
+
+test('forms and items are read from any field', () => {
+  assert.deepEqual(ask('', 'latest 10-Q').forms, ['10-Q']);
+  assert.deepEqual(ask('10K', '').forms, ['10-K']);
+  assert.deepEqual(ask('', '', 'What 8-Ks did file in November 2026?').forms, ['8-K']);
+  assert.deepEqual(ask('annual report', '2024').forms, ['10-K']);
+  assert.deepEqual(ask('DEF 14A', '').forms, ['DEF 14A']);
+  assert.deepEqual(ask('424B5', '').forms, ['424B5']);
+  assert.equal(ask('', 'all filings 2024').forms, 'all');
+  assert.equal(ask('', '2024').forms, null);
+  const c = ask('Item 1.05', ''); assert.deepEqual([c.items, c.cyber, c.forms], [['1.05'], true, ['8-K']]);
+  assert.equal(ask('cyber', '2024').cyber, true);
+  assert.equal(ask('8-K', '2024').cyber, false);
+});
+
+test('periods', () => {
+  assert.equal(ask('10-Q', 'latest').period.latest, 1);
+  assert.equal(ask('10-K', 'last 3').period.latest, 3);
+  assert.deepEqual(ask('10-K', 'FY2024').period.fiscal, { year: 2024, quarter: null });
+  assert.deepEqual(ask('10-K', '2024').period.fiscal, { year: 2024, quarter: null });
+  assert.deepEqual(ask('10-K', 'filed in 2024').period.filed, { from: '2024-01-01', to: '2024-12-31' });
+  assert.deepEqual(ask('10-Q', 'Q3 2025').period.fiscal, { year: 2025, quarter: 3 });
+  assert.deepEqual(ask('8-K', 'Q3 2025').period.filed, { from: '2025-07-01', to: '2025-09-30' });
+  assert.deepEqual(ask('', '2024').period.filed, { from: '2024-01-01', to: '2024-12-31' });
+  const q = ask('', 'Q3 2025'); assert.deepEqual([q.period.fiscal, q.forms], [{ year: 2025, quarter: 3 }, ['10-K', '10-Q', '20-F', '40-F']]);
+  assert.deepEqual(ask('8-K', 'November 2025').period.filed, { from: '2025-11-01', to: '2025-11-30' });
+  assert.deepEqual(ask('8-K', 'February 22, 2024').period.filed, { from: '2024-02-22', to: '2024-02-22' });
+  assert.deepEqual(ask('8-K', '2024-01-01 to 2024-03-31').period.filed, { from: '2024-01-01', to: '2024-03-31' });
+  assert.deepEqual(ask('8-K', 'Jan 2024 to Mar 2024').period.filed, { from: '2024-01-01', to: '2024-03-31' });
+  assert.deepEqual(ask('8-K', 'since 2026-06-01').period.filed, { from: '2026-06-01', to: T });
+  assert.deepEqual(ask('8-K', 'last 30 days').period.filed, { from: '2026-11-23', to: T });
+  assert.deepEqual(ask('8-K', 'last quarter').period.filed, { from: '2026-07-01', to: '2026-09-30' });
+  assert.equal(ask('8-K', 'purple').period.understood, false);
+  assert.equal(ask('', 'any cyber filings').period.understood, true);
+});
+
+test('fiscal year and quarter from the report date', () => {
+  assert.deepEqual(fiscalOf('2024-09-28', '0925'), { year: 2024, quarter: 4 });
+  assert.deepEqual(fiscalOf('2024-06-29', '0928'), { year: 2024, quarter: 3 });
+  assert.deepEqual(fiscalOf('2026-09-30', '1231'), { year: 2026, quarter: 3 });
+  assert.deepEqual(fiscalOf('2025-07-27', '0131'), { year: 2026, quarter: 2 });
+  assert.deepEqual(fiscalOf('2024-12-29', '0103'), { year: 2024, quarter: 4 });
+  assert.deepEqual(fiscalOf('2025-03-30', '0103'), { year: 2025, quarter: 1 });
+  assert.equal(fiscalOf('2024-12-31', null), null);
+});
+
+const idx = buildIndex(Object.fromEntries([['Apple Inc.', 'AAPL', 1], ['Tesla, Inc.', 'TSLA', 2], ['COCA COLA CO', 'KO', 3], ['FORD MOTOR CO', 'F', 4], ['UNITEDHEALTH GROUP INC', 'UNH', 5], ['Alphabet Inc.', 'GOOGL', 6], ['V F CORP', 'VFC', 7], ['AT&T INC.', 'T', 8], ['Quantum Corp /DE/', 'QMCO', 9], ['FORWARD INDUSTRIES', 'FORD', 10], ['MCDONALDS CORP', 'MCD', 11], ['BERKSHIRE HATHAWAY INC', 'BRK-B', 12]].map(([title, ticker, cik_str], i) => [i, { title, ticker, cik_str }])));
+test('company names and tickers', () => {
+  const t = (s: string) => matchListed(s, idx)?.company.ticker ?? null;
+  for (const [q, want] of [['Apple', 'AAPL'], ['apple inc', 'AAPL'], ['tsla', 'TSLA'], ['$TSLA', 'TSLA'], ['Coca-Cola', 'KO'], ['Ford', 'F'], ['FORD', 'FORD'], ['UnitedHealth', 'UNH'], ['Google', 'GOOGL'], ['VF Corp', 'VFC'], ['AT&T', 'T'], ["McDonald's", 'MCD'], ['BRK.B', 'BRK-B'], ['Quantum', 'QMCO']]) assert.equal(t(q), want, q);
+  for (const q of ['Zorblatt Quantum Widgets Inc', 'Has Tesla filed', '']) assert.equal(t(q), null, q);
+  assert.deepEqual(nameTokens('TOYOTA MOTOR CORP/'), ['TOYOTA', 'MOTOR']);
+});
+
+test('the company is found inside a question, and an unknown name is never split up', () => {
+  assert.equal(stripFilingWords('Has Tesla filed its latest 10-Q on SEC EDGAR, on what date was it accepted, and what did it disclose about margins?')[0], 'Tesla');
+  assert.deepEqual(stripFilingWords('Did Zorblatt Quantum Widgets file an 8-K in March 2024?'), ['Zorblatt Quantum Widgets']);
+  assert.equal(stripFilingWords("What is in Apple Inc.'s annual report?")[0], 'Apple Inc');
+  assert.equal(stripFilingWords('Tesla (TSLA)')[0], 'Tesla');
+});
+
+test('EDGAR company search pages', () => {
+  assert.deepEqual(parseCompanySearch('<company-info><cik>0000719739</cik><conformed-name>SVB FINANCIAL GROUP</conformed-name></company-info>'), [{ cik: 719739, name: 'SVB FINANCIAL GROUP', ticker: null }]);
+  assert.equal(parseCompanySearch('<company-info><cik>01</cik><name>A &amp; B</name></company-info><company-info><cik>02</cik><name>C</name></company-info>')[0].name, 'A & B');
+  assert.deepEqual(parseCompanySearch('<feed></feed>'), []);
+});
+
+const row = (form: string, filed: string, items: string[] = [], report: string | null = null): Row => ({ form, filed, report, accepted: null, items, acc: '0000000001-24-000001', doc: 'a.htm' });
+test('filing filter', () => {
+  const m = (r: Row, a: ReturnType<typeof ask>) => matches(r, a, a.period.filed, '1231');
+  assert.equal(m(row('10-K/A', '2024-05-01'), ask('10-K', 'latest')), false);
+  assert.equal(m(row('10-K/A', '2024-05-01'), ask('10-K/A', 'latest')), true);
+  assert.equal(m(row('8-K/A', '2024-03-08', ['1.05']), ask('Item 1.05', '2024')), true);
+  assert.equal(m(row('8-K', '2024-03-08', ['2.02']), ask('Item 1.05', '2024')), false);
+  assert.equal(m(row('10-K', '2025-02-01', [], '2024-12-31'), ask('10-K', '2024')), true);
+  assert.equal(m(row('10-K', '2024-02-01', [], '2023-12-31'), ask('10-K', '2024')), false);
+  assert.equal(filingUrl(320193, row('8-K', '2024-01-01')), 'https://www.sec.gov/Archives/edgar/data/320193/000000000124000001/a.htm');
+});
+
+test('acceptance time is New York time, including the day change', () => {
+  assert.equal(easternTime('2026-10-22T00:12:41.000Z'), '2026-10-21T20:12:41-04:00');
+  assert.equal(easternTime('2026-12-22T21:22:05.000Z'), '2026-12-22T16:22:05-05:00');
+});
+
+test('Item 8.01 cyber wording: events match, risk language and other items do not', () => {
+  assert.match(cyberSentence(htmlToText('<p>Item 8.01 Other Events.</p><p>On August 21, 2024, the Company became aware that an unauthorized third party gained access to certain of its systems.</p><p>SIGNATURE</p>'))!, /unauthorized third party/);
+  assert.equal(cyberSentence('Item 8.01 Other Events. We may experience cybersecurity incidents that could disrupt our operations. SIGNATURE'), null);
+  assert.equal(cyberSentence('Item 8.01 Other Events. The Board declared a dividend. Item 9.01 Exhibits. The Company detected a data breach.'), null);
+});
