@@ -1,0 +1,113 @@
+version: "1"
+kind: miner
+slug: verita-impact
+protocol: generic
+name: Verita Impact SEC Filing Monitor
+description: >-
+  Finds SEC filings (10-K, 10-Q, 8-K, 20-F, 6-K, proxy statements and any other EDGAR form) for a
+  company name, ticker or CIK, read live from SEC EDGAR, with no LLM and no third-party API.
+  Returns form, filing date, acceptance time, 8-K items and document URL. Flags 8-K Item 1.05
+  cybersecurity filings, and lists possible cyber disclosures under Item 8.01 separately as unconfirmed.
+base_url: https://verita-impact.onrender.com
+
+docs:
+  website: https://github.com/Veetor4x/verita-impact
+  documentation: https://github.com/Veetor4x/verita-impact/blob/main/README.md
+  repository: https://github.com/Veetor4x/verita-impact
+
+errors:
+  message_path: message
+  code_path: error
+
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+
+endpoints:
+  - path: /filings
+    external_path: /filings
+    method: POST
+    description: >-
+      SEC EDGAR filings of one company for a period. Answers entity, filing_count, filings (form,
+      filed, accepted_at in New York time, report_date, items, accession_number, url, cyber) and urls,
+      plus a one-sentence summary. Works for any form type, for "latest" questions, and for date,
+      month, quarter and fiscal-year periods. Cyber questions return 8-K Item 1.05 filings, with possible
+      Item 8.01 disclosures listed separately. An unknown company returns null fields and a reason.
+    intents: [REGULATORY_FILING_MONITOR_GENERAL]
+    params:
+      body:
+        required:
+          - name: entity
+            type: string
+            intents: ["*"]
+            description: "Company name, ticker or SEC CIK, for example Tesla, TSLA or 1318605. The whole question also works."
+        optional:
+          - name: period
+            type: string
+            intents: ["*"]
+            description: "Period in plain words, with the form type if the user named one. Examples: latest 10-Q, FY2024 10-K, Q3 2025, 8-K filed in November 2025, since 2025-01-01, 2025-01-01 to 2025-03-31, last 30 days. Empty means the last 365 days."
+          - name: form
+            type: string
+            intents: ["*"]
+            description: "Form type or 8-K item, for example 10-K, 10-Q, 8-K, DEF 14A, Item 1.05, or cyber for cybersecurity filings. Empty means 10-K, 10-Q, 8-K, 20-F, 40-F and 6-K."
+
+intent_mapping:
+  REGULATORY_FILING_MONITOR_GENERAL:
+    endpoint: /filings
+    input:
+      entity: { from: entity, how: "Company name, ticker or CIK, exactly as the user wrote it." }
+      period: { from: period, how: "Period in the user's words, including the form type or item, for example: latest 10-Q; FY2024 10-K; cyber 8-K 2024. Write 'filed in' if the user asks by filing date." }
+      form: { from: form, how: "Form type or 8-K item if the user named one, else empty." }
+    output:
+      entity: { path: entity }
+      filing_count: { path: filing_count }
+      filings: { path: filings }
+      urls: { path: urls }
+
+input_schema:
+  type: object
+  properties:
+    entity:
+      type: string
+      description: "Company name, ticker or SEC CIK."
+    period:
+      type: string
+      description: "Period in plain words, optionally with the form type, for example latest 10-Q or FY2024 10-K."
+    form:
+      type: string
+      description: "Form type or 8-K item, for example 10-K, 8-K, Item 1.05 or cyber."
+  required: [entity]
+
+output_schema:
+  type: object
+  properties:
+    entity: { type: [string, "null"] }
+    filing_count: { type: [number, "null"] }
+    filings:
+      type: [array, "null"]
+      items:
+        type: object
+        properties:
+          form: { type: string }
+          filed: { type: string }
+          accepted_at: { type: [string, "null"] }
+          report_date: { type: [string, "null"] }
+          is_amendment: { type: boolean }
+          items: { type: array, items: { type: object } }
+          accession_number: { type: string }
+          url: { type: string }
+          cyber: { type: [object, "null"] }
+          impact: { type: [object, "null"] }
+    urls: { type: [array, "null"], items: { type: string } }
+    status: { type: string }
+    reason: { type: [string, "null"] }
+    summary: { type: [string, "null"] }
+    possible_cyber_count: { type: [number, "null"] }
+    possible_cyber_filings: { type: [array, "null"], items: { type: object } }
+
+semantics:
+  signal_mapping:
+    label_field: status
+    reason_field: reason
+  supported_intents:
+    - REGULATORY_FILING_MONITOR_GENERAL
