@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildIndex, matchListed, nameTokens, parseCompanySearch } from '../src/companies.js';
+import { buildIndex, matchListed, nameTokens, parseCompanySearch, resolveCompany } from '../src/companies.js';
 import { cyberSentence, htmlToText } from '../src/cyber.js';
 import { easternTime, filingUrl, fiscalOf, matches, type Row } from '../src/filings.js';
 import { parseAsk, stripFilingWords } from '../src/question.js';
@@ -95,4 +95,57 @@ test('Item 8.01 cyber wording: events match, risk language and other items do no
   assert.match(cyberSentence(htmlToText('<p>Item 8.01 Other Events.</p><p>On August 21, 2024, the Company became aware that an unauthorized third party gained access to certain of its systems.</p><p>SIGNATURE</p>'))!, /unauthorized third party/);
   assert.equal(cyberSentence('Item 8.01 Other Events. We may experience cybersecurity incidents that could disrupt our operations. SIGNATURE'), null);
   assert.equal(cyberSentence('Item 8.01 Other Events. The Board declared a dividend. Item 9.01 Exhibits. The Company detected a data breach.'), null);
+});
+
+// Shapes of real public questions that used to get a wrong answer (names and dates changed).
+test('a year written once covers both dates, and half years are understood', () => {
+  const filed = (p: string) => ask('8-K', p).period.filed;
+  assert.deepEqual(filed('between 1 April and 30 June 2025'), { from: '2025-04-01', to: '2025-06-30' });
+  assert.deepEqual(filed('April 1 to June 30, 2025'), { from: '2025-04-01', to: '2025-06-30' });
+  assert.deepEqual(filed('April to June 2025'), { from: '2025-04-01', to: '2025-06-30' });
+  assert.deepEqual(filed('November to January 2026'), { from: '2025-11-01', to: '2026-01-31' });
+  assert.deepEqual(filed('1 April 2024 to 30 June 2025'), { from: '2024-04-01', to: '2025-06-30' });
+  assert.deepEqual(filed('second half of 2025 (1 July to 31 December 2025)'), { from: '2025-07-01', to: '2025-12-31' });
+  assert.deepEqual(filed('H1 2025'), { from: '2025-01-01', to: '2025-06-30' });
+});
+
+test('"on <day>, the most recent 10-K" means as of that day, but "filed on <day>" stays the filing date', () => {
+  const p = ask('', 'Filing monitor on 2026-12-01: what is the date of the most recent Form 10-K?').period;
+  assert.deepEqual([p.latest, p.filed], [1, { from: null, to: '2026-12-01' }]);
+  assert.deepEqual(ask('', 'latest 8-K filed on 2026-11-30').period.filed, { from: '2026-11-30', to: '2026-11-30' });
+});
+
+test('Form D, "including any Item 1.05", and company names next to "made" / "make" / "will"', () => {
+  assert.deepEqual(ask('', '', 'form D').forms, ['D']);
+  const c = ask('', '', 'Which 8-K filings were made, including any Item 1.05 cybersecurity incident filing?');
+  assert.deepEqual([c.forms, c.items, c.cyber], [['8-K'], [], false]);
+  assert.deepEqual(stripFilingWords('How many filings has Tesla made with the SEC in the last 12 months?'), ['Tesla']);
+  assert.deepEqual(stripFilingWords('Which SEC filings did Clorox make about its 2023 cybersecurity incident?'), ['Clorox']);
+});
+
+test('a CIK inside the text decides the filer, and a question about many companies is not matched to one', async () => {
+  for (const [q, cik] of [['CIK 0001234567 form D', 1234567], ['Monitor Example Holdings Inc. (CIK 2345678): latest SCHEDULE 13G?', 2345678], ['Example, Inc., CIK: 345678, latest 10-Q', 345678]] as const) {
+    const r = await resolveCompany(q); assert.equal(r.match?.company.cik, cik, q); assert.doesNotMatch(r.rest, /CIK/);
+  }
+  assert.equal((await resolveCompany('Which US public companies recently filed an Item 1.05 8-K? Give the official SEC link.')).match, null);
+});
+
+test('whole answer: "CIK … form D" returns that filer\'s Form D filings (SEC faked, no network)', async () => {
+  const { findFilings } = await import('../src/filings.js');
+  const realFetch = globalThis.fetch; const realContact = process.env.SEC_CONTACT_EMAIL;
+  process.env.SEC_CONTACT_EMAIL = 'test@example.com';
+  const recent = { form: ['D/A', '8-K', 'D'], filingDate: ['2026-07-27', '2026-05-01', '2020-01-02'], reportDate: ['', '', ''], acceptanceDateTime: ['', '', ''], items: ['', '', ''], accessionNumber: ['1-26-2', '1-26-1', '1-20-1'], primaryDocument: ['d.xml', 'k.htm', 'd.xml'] };
+  globalThis.fetch = (async (url: any) => { assert.match(String(url), /CIK0001234567\.json$/); return new Response(JSON.stringify({ name: 'Example Fund Ltd.', filings: { recent, files: [] } })); }) as any;
+  try {
+    const a = await findFilings({ entity: 'CIK 0001234567 form D', period: '2026-01-01 to 2026-12-31' });
+    assert.deepEqual([a.entity, a.filing_count, a.filings?.[0].form], ['Example Fund Ltd.', 1, 'D/A']);
+  } finally { globalThis.fetch = realFetch; if (realContact === undefined) delete process.env.SEC_CONTACT_EMAIL; else process.env.SEC_CONTACT_EMAIL = realContact; }
+});
+
+test('a company with "Companies" in its name is still one company', async () => {
+  const { findFilings } = await import('../src/filings.js');
+  const realFetch = globalThis.fetch; const realContact = process.env.SEC_CONTACT_EMAIL; process.env.SEC_CONTACT_EMAIL = 'test@example.com';
+  globalThis.fetch = (async (url: any) => new Response(JSON.stringify(String(url).includes('company_tickers') ? { 0: { cik_str: 107263, ticker: 'WMB', title: 'WILLIAMS COMPANIES, INC.' } } : { name: 'WILLIAMS COMPANIES, INC.', filings: { recent: { form: ['10-K'], filingDate: ['2026-02-20'], reportDate: ['2025-12-31'], acceptanceDateTime: [''], items: [''], accessionNumber: ['1-26-1'], primaryDocument: ['k.htm'] }, files: [] } }))) as any;
+  try { assert.equal((await findFilings({ entity: 'What is the latest 10-K of The Williams Companies?' })).entity, 'WILLIAMS COMPANIES, INC.'); }
+  finally { globalThis.fetch = realFetch; if (realContact === undefined) delete process.env.SEC_CONTACT_EMAIL; else process.env.SEC_CONTACT_EMAIL = realContact; }
 });

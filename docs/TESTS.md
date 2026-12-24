@@ -1,5 +1,7 @@
 # Test results
 
+> These answers were recorded before 24 Dec 2026. Since then the `impact` block is shorter: only status, reason, industry and peer names. The filings themselves are unchanged.
+
 Run on 2026-12-23T14:09:56.361Z against a local build, using live SEC EDGAR.
 The newest filing in an answer is compared with its own EDGAR index page, a different SEC source from the JSON the miner reads: 14 compared and matching.
 
