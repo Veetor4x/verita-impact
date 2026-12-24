@@ -1,6 +1,5 @@
 // The web page for people: pick a company, a time and a type, get the filings in plain words.
 // It uses the same findFilings() as the miner. POST /filings is not touched by anything here.
-import { FONT } from './font.js';
 import type { findFilings } from './filings.js';
 
 type Answer = Awaited<ReturnType<typeof findFilings>>;
@@ -26,7 +25,7 @@ const MEANING: Record<string, string> = { '8-K': 'Company news', '10-Q': 'Quarte
 
 const CABINET = `<svg viewBox="0 0 220 300" width="88" height="120" aria-hidden="true"><g stroke="#17162B" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"><path d="M75 250v32M145 250v32" fill="none" stroke-width="12"/><ellipse cx="66" cy="286" rx="22" ry="9" fill="#17162B"/><ellipse cx="154" cy="286" rx="22" ry="9" fill="#17162B"/><rect x="18" y="8" width="184" height="246" rx="20" fill="#00B37A"/><rect x="38" y="122" width="144" height="50" rx="9" fill="#00805A"/><rect x="38" y="184" width="144" height="50" rx="9" fill="#00805A"/><rect x="86" y="138" width="48" height="16" rx="7" fill="#fff" stroke-width="5"/><rect x="86" y="200" width="48" height="16" rx="7" fill="#fff" stroke-width="5"/><circle cx="74" cy="66" r="29" fill="#fff"/><circle cx="146" cy="66" r="29" fill="#fff"/></g><circle cx="80" cy="70" r="13" fill="#17162B"/><circle cx="152" cy="70" r="13" fill="#17162B"/></svg>`;
 
-const CSS = `@font-face{font-family:BF;src:url(data:font/woff2;base64,${FONT})}
+const CSS = `@font-face{font-family:BF;src:url(/font.woff2);font-display:swap}
 *{box-sizing:border-box;margin:0}body{background:#FFC22E;color:#17162B;font:18px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:28px 16px 56px}
 main{max-width:720px;margin:0 auto}h1,h2,.big{font-family:BF,system-ui,sans-serif;font-weight:400;line-height:1.1}
 header{display:flex;gap:18px;align-items:center;margin-bottom:22px}h1{font-size:clamp(34px,8vw,54px)}header p{margin-top:8px;max-width:34em}

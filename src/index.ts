@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HttpError, withDeadline } from './errors.js';
+import { FONT } from './font.js';
 import { findFilings } from './filings.js';
 import { field } from './input.js';
 import { page, pick, problem, results, type Search } from './page.js';
@@ -61,10 +62,11 @@ app.post('/filings', limiter, async (req: Request, res: Response, next: NextFunc
 function sendPage(res: Response, s: Search, answer: string, status = 200): void {
   const nonce = randomBytes(16).toString('base64');
   res.status(status).set({
-    'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+    'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; script-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', Vary: 'Accept',
   }).type('html').send(page(s, answer, nonce));
 }
+app.get('/font.woff2', (_req, res) => { res.set('Cache-Control', 'public, max-age=31536000, immutable').type('font/woff2').send(Buffer.from(FONT, 'base64')); });
 app.get('/try', limiter, async (req: Request, res: Response) => {
   const q = req.query, company = typeof q.company === 'string' ? q.company.trim().slice(0, 120) : '';
   const s: Search = { company, when: pick('when', q.when), what: pick('what', q.what ?? 'cyber') };
