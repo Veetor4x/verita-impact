@@ -4,11 +4,17 @@ A [Telegraph](https://anjoman.ai) **miner** for one intent, `REGULATORY_FILING_M
 
 No LLM, no API keys, no database. Everything returned is read live from SEC EDGAR. If something is missing you get `null` and a reason.
 
+## Try it (no code)
+
+Open **https://verita-impact.vercel.app**, type a company, pick a time, press **Look it up**. Each result links to the official SEC document. The page runs the same search as the miner.
+
 ## Endpoints
 
 | Endpoint | What it does |
 |---|---|
 | `POST /filings` | Company + period → `entity, filing_count, filings, urls` |
+| `GET /` | The web page in a browser; a short JSON description for programs |
+| `GET /try?company=&when=&what=` | The web page with an answer, a link you can share |
 | `GET /health` | Status. Makes no SEC call. |
 | `GET /miner.yaml` | The exact file whose sha256 is registered on-chain |
 
