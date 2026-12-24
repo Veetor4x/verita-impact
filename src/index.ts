@@ -1,6 +1,7 @@
 // Verità Impact miner: SEC filings for Telegraph + /health + the miner.yaml file. No LLM, no API keys, no database.
 import express, { type NextFunction, type Request, type Response } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HttpError, withDeadline } from './errors.js';
@@ -10,7 +11,8 @@ import { contactConfigured } from './sec.js';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const DEADLINE_MS = 9_000; // every answer comes back in under 10s
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// miner.yaml sits one level above this file; on Vercel it can also be in the working directory.
+const YAML = [path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'miner.yaml'), path.resolve('miner.yaml')].find((p) => existsSync(p)) ?? path.resolve('miner.yaml');
 const started = Date.now();
 
 export const app = express();
@@ -28,7 +30,7 @@ app.use((req, res, next) => {
 app.get('/health', (_req, res) => { res.json({ status: 'ok', service: 'verita-impact', sec_contact_configured: contactConfigured(), share_prices: false, uptime_s: Math.round((Date.now() - started) / 1000) }); });
 app.get('/', (_req, res) => { res.json({ service: 'verita-impact', intents: ['REGULATORY_FILING_MONITOR_GENERAL'], endpoints: ['POST /filings', 'GET /health', 'GET /miner.yaml'] }); });
 // The exact bytes of miner.yaml: the on-chain sha256 is computed over this file.
-app.get('/miner.yaml', (_req, res) => { res.type('text/yaml; charset=utf-8').sendFile(path.join(ROOT, 'miner.yaml')); });
+app.get('/miner.yaml', (_req, res) => { res.type('text/yaml; charset=utf-8').sendFile(YAML); });
 
 const limiter = rateLimit({
   windowMs: 60_000, limit: Number(process.env.RATE_LIMIT_PER_MIN ?? 120), standardHeaders: 'draft-7', legacyHeaders: false,
@@ -60,4 +62,6 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: 'internal_error', message: 'Something went wrong on our side.' });
 });
 
-if (process.env.NO_LISTEN !== '1') app.listen(PORT, () => console.log(`verita-impact listening on :${PORT}`));
+// Vercel runs the exported app itself; everywhere else we listen on PORT.
+if (process.env.NO_LISTEN !== '1' && !process.env.VERCEL) app.listen(PORT, () => console.log(`verita-impact listening on :${PORT}`));
+export default app;
