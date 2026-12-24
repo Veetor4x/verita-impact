@@ -5,7 +5,7 @@ export type Case = { id: string; title: string; body: unknown; rawBody?: string;
 
 const top = (j: any) => j.filings?.[0];
 const want = (...tests: [unknown, string][]) => tests.find(([ok]) => !ok)?.[1] ?? null;
-const pricesNull = (f: any) => f?.impact?.label === 'price move after filing' && !!f.impact.reason && Object.values({ ...f.impact.price_change_pct, ...f.impact.price_change_minus_sp500_pct }).every((v) => v === null) && (f.impact.peers === null ? !!f.impact.peers_reason : f.impact.peers.length <= 5 && f.impact.peers.every((p: any) => p.price_change_pct.day_1 === null));
+const pricesNull = (f: any) => f?.impact?.status === 'unavailable' && !!f.impact.reason && (f.impact.peers === undefined || (f.impact.peers.length <= 5 && f.impact.peers.every((p: any) => typeof p === 'string')));
 const has105 = (j: any, acc: string) => { const f = j.filings?.find((x: any) => x.accession_number === acc); return want([f, `missing ${acc}`], [f?.cyber?.category === 'item_1_05' && f.cyber.confirmed, 'not flagged as Item 1.05'], [pricesNull(f), 'impact block wrong']); };
 
 export const CASES: Case[] = [

@@ -141,3 +141,11 @@ test('whole answer: "CIK … form D" returns that filer\'s Form D filings (SEC f
     assert.deepEqual([a.entity, a.filing_count, a.filings?.[0].form], ['Example Fund Ltd.', 1, 'D/A']);
   } finally { globalThis.fetch = realFetch; if (realContact === undefined) delete process.env.SEC_CONTACT_EMAIL; else process.env.SEC_CONTACT_EMAIL = realContact; }
 });
+
+test('a company with "Companies" in its name is still one company', async () => {
+  const { findFilings } = await import('../src/filings.js');
+  const realFetch = globalThis.fetch; const realContact = process.env.SEC_CONTACT_EMAIL; process.env.SEC_CONTACT_EMAIL = 'test@example.com';
+  globalThis.fetch = (async (url: any) => new Response(JSON.stringify(String(url).includes('company_tickers') ? { 0: { cik_str: 107263, ticker: 'WMB', title: 'WILLIAMS COMPANIES, INC.' } } : { name: 'WILLIAMS COMPANIES, INC.', filings: { recent: { form: ['10-K'], filingDate: ['2026-02-20'], reportDate: ['2025-12-31'], acceptanceDateTime: [''], items: [''], accessionNumber: ['1-26-1'], primaryDocument: ['k.htm'] }, files: [] } }))) as any;
+  try { assert.equal((await findFilings({ entity: 'What is the latest 10-K of The Williams Companies?' })).entity, 'WILLIAMS COMPANIES, INC.'); }
+  finally { globalThis.fetch = realFetch; if (realContact === undefined) delete process.env.SEC_CONTACT_EMAIL; else process.env.SEC_CONTACT_EMAIL = realContact; }
+});

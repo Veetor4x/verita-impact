@@ -38,7 +38,7 @@ Each filing has `form, filed, accepted_at` (New York time, as on EDGAR), `report
 - **Item 8.01** with cyber wording: listed apart in `possible_cyber_filings`, `confirmed: false`, with the sentence that matched. This is a keyword match and can be wrong.
 
 ### Impact
-Cyber filings carry an `impact` block labelled "price move after filing": price change after 1, 5 and 20 trading days, the same minus the S&P 500, and the same for up to 5 listed peers with the same SIC code. The peers are real SEC data. **Every price number is `null`, with the reason.**
+Cyber filings carry a short `impact` block. There is no share price source yet, so it says `status: unavailable` with the reason, plus the company's industry and up to 5 listed peers with the same SIC code (real SEC data).
 
 ### Errors
 `{ "error": "<code>", "message": "…" }`: `400` bad input, `429` rate limit (120/min/IP), `502/504` SEC failed or was too slow, `503` no contact email configured. An unknown company is a normal `200` with `null` fields and a reason.

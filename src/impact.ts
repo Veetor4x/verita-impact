@@ -5,7 +5,6 @@ import { tickerIndex } from './companies.js';
 import { secText } from './sec.js';
 
 export const NO_PRICES = 'No share price source with terms that allow this use is configured, so price moves are not available.';
-const none = () => ({ day_1: null, day_5: null, day_20: null });
 type Peer = { name: string; ticker: string | null; cik: number };
 export type Peers = { list: Peer[] | null; reason: string | null };
 
@@ -48,10 +47,8 @@ export async function findPeers(sic: string | null, self: number, waitMs: number
   return out.size ? { list: [...out.values()], reason: null } : { list: [], reason: 'No other listed company has this SIC code.' };
 }
 
-export const impactFor = (sic: string | null, sicName: string | null, peers: Peers) => ({
-  label: 'price move after filing', status: 'unavailable' as const, reason: NO_PRICES,
-  trading_days: [1, 5, 20], price_change_pct: none(), price_change_minus_sp500_pct: none(),
-  sic, sic_description: sicName,
-  peers: peers.list?.map((p) => ({ ...p, price_change_pct: none(), price_change_minus_sp500_pct: none() })) ?? null, peers_reason: peers.reason,
-  note: 'Describes timing only. Other news and market moves in the same days are not separated out.',
+/** Kept short on purpose: this block used to repeat 12 empty numbers per company and made up most of a cyber answer. */
+export const impactFor = (_sic: string | null, sicName: string | null, peers: Peers) => ({
+  status: 'unavailable' as const, reason: NO_PRICES, industry: sicName,
+  ...(peers.list?.length && { peers: peers.list.map((p) => (p.ticker ? `${p.name} (${p.ticker})` : p.name)) }),
 });

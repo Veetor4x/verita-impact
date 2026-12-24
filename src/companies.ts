@@ -81,6 +81,8 @@ async function searchEdgar(name: string): Promise<{ match: Match | null; candida
 export const submissions = (cik: number) => secJson(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`, 5 * 60_000);
 
 const ONE_COMPANY = 'Name one company, ticker or CIK. This miner does not search across all SEC filers at once.';
+/** "Which US public companies filed …", but not "What did Williams Companies file?": only general words may stand before "companies". */
+const MANY_COMPANIES = /^\s*(?:which|what|list|name|show)(?:\s+(?:me|all|the|any|some|of|other|u\.?s\.?a?\.?|american|public|publicly|listed|traded|large|big|major|new|tech|technology|sec))*\s+(?:companies|issuers|registrants|firms|filers)\b/i;
 export const CIK_IN_TEXT = /\bCIK\s*(?:no\.?|number)?\s*[:#]?\s*0*(\d{1,10})\b/i;
 /** Resolve the entity field. It may be a clean name, or a whole question such as "Has Tesla filed its latest 10-Q?".
  *  `rest` is the text left after the company name, so a form or period written there is still used. */
@@ -91,7 +93,7 @@ export async function resolveCompany(entity: string): Promise<Resolved> {
   // A CIK written anywhere in the text is the exact filer: never guess from the words around it.
   const inside = entity.match(CIK_IN_TEXT);
   if (inside) return { match: { company: { cik: Number(inside[1]), name: '', ticker: null }, how: 'cik', others: [] }, rest: entity.replace(inside[0], ' ') };
-  if (/^\s*(?:which|what|list|name|show)\b[^.?]*\b(?:companies|issuers|registrants|firms|filers)\b/i.test(entity)) return { match: null, candidates: [], rest: '', reason: ONE_COMPANY };
+  if (MANY_COMPANIES.test(entity)) return { match: null, candidates: [], rest: '', reason: ONE_COMPANY };
   const idx = await tickerIndex();
   const direct = matchListed(entity, idx);
   if (direct) return { match: direct, rest: '' };
