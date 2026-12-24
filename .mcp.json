@@ -2,12 +2,16 @@
   "mcpServers": {
     "telegraph": {
       "command": "npx",
-      "args": ["-y", "@telegraphprotocol/telegraph-protocol-mcp@2.4.4"],
+      "args": [
+        "-y",
+        "@telegraphprotocol/telegraph-protocol-mcp@2.4.4"
+      ],
       "env": {
         "TELEGRAPH_API_KEY": "${TELEGRAPH_API_KEY}",
         "TELEGRAPH_MAX_ASK_USD": "0.26",
         "TELEGRAPH_DAILY_LIMIT_USD": "1"
-      }
+      },
+      "timeout": 300000
     }
   }
 }
