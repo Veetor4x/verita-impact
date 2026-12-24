@@ -11,7 +11,7 @@ const FORM_PATTERNS: [RegExp, string[]][] = [
   [/\bDEFA?\s?14A\b|\bproxy (?:statement|filing)s?\b/gi, ['DEF 14A']],
   [/\bS-1(?:\/A)?\b/gi, ['S-1']], [/\bS-3(?:\/A)?\b/gi, ['S-3', 'S-3ASR']], [/\bS-4(?:\/A)?\b/gi, ['S-4']],
   [/\b(?:SC(?:HEDULE)?\s*)?13D(?:\/A)?\b/gi, ['SC 13D', 'SCHEDULE 13D']], [/\b(?:SC(?:HEDULE)?\s*)?13G(?:\/A)?\b/gi, ['SC 13G', 'SCHEDULE 13G']],
-  [/\b13F(?:-HR)?\b/gi, ['13F-HR']], [/\bform 4s?\b|\binsider (?:trade|transaction|filing)s?\b/gi, ['4']], [/\bform 3\b/gi, ['3']], [/\bform 5\b/gi, ['5']], [/\bform 144\b/gi, ['144']],
+  [/\b13F(?:-HR)?\b/gi, ['13F-HR']], [/\bform 4s?\b|\binsider (?:trade|transaction|filing)s?\b/gi, ['4']], [/\bform 3\b/gi, ['3']], [/\bform 5\b/gi, ['5']], [/\bform 144\b/gi, ['144']], [/\bform D(?:\/A)?\b/gi, ['D']],
 ];
 const PERIODIC = ['10-K', '10-Q', '20-F', '40-F'];
 const ITEM = /\b([1-9]\.\d{2})\b/g;
@@ -33,10 +33,20 @@ const WORDNUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, fiv
 const num = (s: string) => WORDNUM[s.toLowerCase()] ?? Number(s);
 const NUM = '(\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)';
 
+/** "1 July to 30 September 2026", "July to September 2026": the year is written once, so give it to the first date too. */
+function sharedYear(text: string): string {
+  const point = `(?:\\d{1,2}(?:st|nd|rd|th)?\\s+${MON}|${MON}(?:\\s+\\d{1,2}(?:st|nd|rd|th)?)?)`;
+  return text.replace(new RegExp(`\\b(${point})(\\s*(?:to|and|through|until|-|–)\\s*)(${point}),?\\s+${YEAR}\\b`, 'gi'), (...a) => {
+    const [, first, , , link, second] = a as string[]; const year = Number(a[8]);
+    const month = (s: string) => MONTHS.findIndex((x) => x.startsWith(s.match(/[a-z]{3,}/i)![0].toLowerCase().slice(0, 3)));
+    return `${first} ${month(first) > month(second) ? year - 1 : year}${link}${second} ${year}`; // "November to January 2026" starts the year before
+  });
+}
+
 /** Every absolute date expression in the text, in order. */
 function absolute(text: string): { range: Range; at: number }[] {
   const out: { range: Range; at: number }[] = [];
-  let t = text;
+  let t = sharedYear(text);
   const take = (re: RegExp, f: (m: RegExpMatchArray) => Range | null) => {
     t = t.replace(re, (...a) => { const m = a as unknown as RegExpMatchArray; const at = a.find((x, i) => i > 0 && typeof x === 'number') as number; const r = f(m); if (!r) return m[0]; out.push({ range: r, at }); return ' '.repeat(m[0].length); });
   };
@@ -92,7 +102,12 @@ export function parsePeriod(raw: string, periodic: boolean, noForm = false, toda
   }
   if (fy && year) { if ((periodic || noForm) && !byFiling) { p.fiscal = { year, quarter: null }; p.label = `report period in fiscal year ${year}`; return p; } return set({ from: `${year}-01-01`, to: `${year}-12-31` }, `filed in ${year}`); }
 
+  const half = text.match(new RegExp(`\\b(?:(first|second) half(?: of)?|H([12]))\\s+${YEAR}\\b`, 'i'));
+  if (half) { const y = half[3], first = half[1] ? /first/i.test(half[1]) : half[2] === '1'; return set(first ? { from: `${y}-01-01`, to: `${y}-06-30` } : { from: `${y}-07-01`, to: `${y}-12-31` }, `filed in the ${first ? 'first' : 'second'} half of ${y}`); }
+
   const abs = absolute(text);
+  // "On 2026-12-20, what is the most recent 10-K?": the day is when the question is asked, not the filing date.
+  if (p.latest && abs.length === 1 && abs[0].range.from === abs[0].range.to && !byFiling) { const day = abs[0].range.to; return set({ from: null, to: day }, `${p.latest === 1 ? 'most recent' : `most recent ${p.latest}`} as of ${day}`); }
   if (abs.length) {
     const a = abs[0].range, b = abs[abs.length - 1].range;
     if (abs.length > 1) { const from = a.from! < b.from! ? a.from : b.from; const to = a.to! > b.to! ? a.to : b.to; return set({ from, to }, `filed ${from} to ${to}`); }
@@ -115,7 +130,10 @@ export function parseAsk(formText: string, periodText: string, rest: string, tod
   for (const m of text.matchAll(ITEM)) items.add(m[1]);
   const cyber = (text.match(CYBER) !== null) || (items.size === 1 && items.has('1.05'));
   const all = /\b(?:all|any|every|total)\s+(?:sec\s+|edgar\s+)?(?:forms?|filings?)\b/i.test(text);
-  if (items.size || cyber) { forms.clear(); forms.add('8-K'); }
+  // "Which 8-Ks, including any Item 1.05 filing": all 8-Ks are asked for, the item is only an example.
+  const including = forms.has('8-K') && /\bincluding\s+(?:any\s+|all\s+|an?\s+)?item\b/i.test(text);
+  if (including) items.clear();
+  else if (items.size || cyber) { forms.clear(); forms.add('8-K'); }
   // An unusual code in the form field (for example "424B5") is matched literally.
   const literal = formText.trim().toUpperCase().replace(/^FORM\s+/, '');
   if (!forms.size && /^(?=.*\d)[A-Z0-9][A-Z0-9 \-/]{0,14}$/.test(literal)) forms.add(literal.replace(/\/A$/, ''));
@@ -131,12 +149,12 @@ export function parseAsk(formText: string, periodText: string, rest: string, tod
   else if (empty(period) && !clean(periodOnly)) period = { ...period, understood: true };
   // "Q3 2024" or "FY2024" without a form means the annual / quarterly report for that period.
   if (noForm && period.fiscal) list.push(...PERIODIC);
-  return { forms: list.length ? list : all ? 'all' : null, items: [...items], cyber, amendmentsOnly, period };
+  return { forms: list.length ? list : all ? 'all' : null, items: [...items], cyber: cyber && !including, amendmentsOnly, period };
 }
 
 const STOP = new Set(`a an the has have had did does do is was were are be been its it their his her this that these those what when where which who how many much any all every some
-file files filed filing filings report reports reported submit submitted disclose disclosed disclosure disclosures accepted appear appeared publish published release released announce announced contain contains say said show list find get give me tell
-on in at of for from to by with about under since before after until between during and or not no yes please latest last recent most newest new first current past previous next year years month months week weeks quarter quarters quarterly annual day days date today yesterday
+file files filed filing filings report reports reported submit submitted disclose disclosed disclosure disclosures accepted appear appeared publish published release released announce announced make makes made contain contains say said show list find get give me tell
+on in at of for from to by with about under since before after until between during and or not no yes will please latest last recent most newest new first current past previous next year years month months week weeks quarter quarters quarterly annual day days date today yesterday
 sec edgar form forms item items statement statements proxy cyber cybersecurity cyberattack incident incidents attack breach breaches hack hacked ransomware data security material exchange commission fiscal fy calendar q1 q2 q3 q4 amendment amended insider
 i you we us my there if than then can could would should margins revenue risk one two three four five six seven eight nine ten`.split(/\s+/));
 const DATEWORD = new RegExp(`^(?:${MON}|\\d{1,2}(?:st|nd|rd|th)?|(?:19|20)\\d{2}(?:-\\d{1,2}){0,2}|FY\\d{2,4}|[1-9]\\.\\d{2})$`, 'i');
