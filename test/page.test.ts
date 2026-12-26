@@ -5,7 +5,7 @@ const { page, pick, results } = await import('../src/page.js');
 const { default: app } = await import('../src/index.js');
 
 const s = { company: 'Microsoft', when: '2024', what: 'cyber' };
-const filing = (cyber: unknown, over = {}) => ({ form: '8-K/A', filed: '2024-03-08', items: [{ item: '1.05', title: 'Material Cybersecurity Incidents' }], url: 'https://www.sec.gov/Archives/edgar/data/789019/x.htm', cyber, ...over });
+const filing = (cyber: unknown, over = {}) => ({ form: '8-K/A', filed: '2024-03-08', items: [{ item: '1.05', name: 'Material Cybersecurity Incidents' }], url: 'https://www.sec.gov/Archives/edgar/data/789019/x.htm', cyber, ...over });
 const answer = (o: object) => ({ entity: 'MICROSOFT CORP', filing_count: 0, filings: [], status: 'none_found', reason: null, ...o }) as never;
 
 test('page: results in plain words', () => {

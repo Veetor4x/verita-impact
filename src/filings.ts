@@ -117,7 +117,7 @@ export async function findFilings(q: { entity: string; period?: string; form?: s
   const peers = [...listed, ...possible].some(cyberOf) ? await findPeers(sic, cik, Math.max(300, Math.min(3_500, 7_500 - (Date.now() - started)))) : null;
   const present = (r: Row) => {
     const cyber = cyberOf(r);
-    return { form: r.form, filed: r.filed, accepted_at: r.accepted && easternTime(r.accepted), report_date: r.report, is_amendment: isAmendment(r.form), items: r.items.map((c) => ({ item: c, title: ITEM_NAMES[c] ?? null })), accession_number: r.acc, url: filingUrl(cik, r), cyber, ...(cyber && peers && { impact: impactFor(sic, sub.sicDescription || null, peers) }) };
+    return { title: filingTitle(r), form: r.form, filed: r.filed, accepted_at: r.accepted && easternTime(r.accepted), report_date: r.report, is_amendment: isAmendment(r.form), items: r.items.map((c) => ({ item: c, name: ITEM_NAMES[c] ?? null })), accession_number: r.acc, url: filingUrl(cik, r), cyber, ...(cyber && peers && { impact: impactFor(sic, sub.sicDescription || null, peers) }) };
   };
 
   const what = cyberOnly ? 'Item 1.05 cyber 8-K' : ask.items.length ? `8-K Item ${ask.items.join(' / ')}` : ask.forms === 'all' ? 'all forms' : (ask.forms ?? DEFAULT_FORMS).join(' / ');
@@ -131,8 +131,11 @@ export async function findFilings(q: { entity: string; period?: string; form?: s
   const amendments = main.filter((r) => isAmendment(r.form)).length;
 
   const show = filings.slice(0, 5).map((f) => `${f.form} filed ${f.filed}${f.accepted_at ? ` (accepted ${f.accepted_at.slice(0, 19).replace('T', ' ')} ET)` : ''}${f.report_date ? `, ${/^8-K/.test(f.form) ? 'event date' : 'period ending'} ${f.report_date}` : ''}${f.items.length ? `, items ${f.items.map((i) => i.item).join(', ')}` : ''}: ${f.url}`);
+  // Say it up front: the list below stops at 5 filings and could leave the cyber filing out.
+  const confirmed = cyberOnly ? [] : main.filter((r) => r.items.includes('1.05'));
+  const cyberLine = confirmed.length ? `${confirmed.length} of them report${confirmed.length > 1 ? '' : 's'} a material cybersecurity incident (Item 1.05): ${confirmed.slice(0, 3).map((r) => `${r.form} filed ${r.filed}`).join(', ')}. ` : '';
   const summary = [
-    count ? `${sub.name}: ${count} matching filing${count > 1 ? 's' : ''} on SEC EDGAR (${what}; ${label})${amendments ? `, including ${amendments} amendment${amendments > 1 ? 's' : ''}` : ''}. ${show.join(' | ')}${count > show.length ? ` | and ${count - show.length} more` : ''}.` : reason!,
+    count ? `${sub.name}: ${count} matching filing${count > 1 ? 's' : ''} on SEC EDGAR (${what}; ${label})${amendments ? `, including ${amendments} amendment${amendments > 1 ? 's' : ''}` : ''}. ${cyberLine}${show.join(' | ')}${count > show.length ? ` | and ${count - show.length} more` : ''}.` : reason!,
     ...(possible.length ? [`Also ${possible.length} possible cyber disclosure${possible.length > 1 ? 's' : ''} under Item 8.01 (unconfirmed keyword match).`] : []),
   ].join(' ');
 
@@ -143,6 +146,13 @@ export async function findFilings(q: { entity: string; period?: string; form?: s
     ...(cyberOnly && { possible_cyber_count: possible.length, possible_cyber_filings }),
     notes, source: 'SEC EDGAR (sec.gov)', as_of,
   };
+}
+
+/** One line per filing. Telegraph turns `filings` into a plain list of the `title` values it finds, so only a filing itself has one:
+ *  item names are called `name`. The accession number keeps two filings of the same day apart. */
+export function filingTitle(r: Pick<Row, 'form' | 'filed' | 'items' | 'acc'>): string {
+  const what = r.items.map((c) => (ITEM_NAMES[c] ? `Item ${c} ${ITEM_NAMES[c]}` : `Item ${c}`)).join('; ');
+  return `${r.form} filed ${r.filed}${what ? `: ${what}` : ''} (${r.acc})`;
 }
 
 function notFound(reason: string, candidates: string[], as_of: string) {
