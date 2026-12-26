@@ -1,3 +1,108 @@
+# verita-impact answers through Telegraph MCP: 2026-12-26 (UTC)
+
+**Outcome: verita-impact (id 7085) answered a paid ask sent through the Telegraph MCP server, for $0.01 of test USDC. Its answer matches SEC records: 13 of 13 filings.**
+
+**The miner was named in the ask** (`telegraph_ask_miner`). This shows that the network can reach, pay and sign for verita-impact. It does not show that the network picks verita-impact by itself.
+
+**One field came back wrong after the node reshaped the answer.** See [Problems found](#problems-found-2026-12-26).
+
+| Item | Value |
+|---|---|
+| Sent (UTC) | 2026-12-26T20:26:13.945Z |
+| Time taken | 10.8 s from request to answer |
+| Tool | `telegraph_ask_miner` |
+| MCP server | `telegraph`, `@telegraphprotocol/telegraph-protocol-mcp` 2.4.4, started with the command and settings in `.mcp.json` |
+| MCP client | a small script speaking MCP over stdio (protocol 2025-06-18), because the server was not loaded in the Claude Code session |
+| Miner | Verita Impact SEC Filing Monitor, `verita-impact`, id 7085 |
+| Intent | `REGULATORY_FILING_MONITOR_GENERAL` |
+| Signal hash | `0xf48461fdca6dba6798f8a6eb6a362c301a195e50b6eec756053b84bdb06b94c9` |
+| Receipt hash | `0xfb860b637afa3d88e6f88cabba6497a1da53e68eee164a8556fb3c8edcaca82b` |
+| Cost | $0.01 (10000 uUSDC), test USDC |
+| Payment | rail `escrow`, epoch 284, receipt timestamp 1798316784 |
+| Balance (`spendable_usd`) | 1.93 before, 1.92 after |
+| Network | testnet: the MCP server's own docs say it runs on Ethereum Sepolia with a test token |
+| Paid asks in this run | 1 (no retry, no timeout) |
+
+Request, the same question and params as the 2026-12-24 run:
+
+```json
+{
+  "miner": "verita-impact",
+  "question": "Which SEC 8-K filings has Stryker Corporation (SYK) made in the last 12 months, including any Item 1.05 cybersecurity incident filing? Give filing dates and official SEC links.",
+  "intent": "REGULATORY_FILING_MONITOR_GENERAL",
+  "params": { "entity": "Stryker Corporation", "period": "8-K filings, last 12 months" }
+}
+```
+
+## Answer and check against SEC records
+
+The miner's own answer (`raw_result`) listed 13 filings for STRYKER CORP, CIK 0000310764. All 13 match the SEC's submissions API (`data.sec.gov`) on form, date, items, accession number and link, in the same order. None is missing and none is extra for 2025-12-26 to 2026-12-26.
+
+| Form | Filed | Items | Accession number |
+|---|---|---|---|
+| 8-K | 2026-11-09 | 5.02, 7.01, 9.01 | [0001193125-26-453635](https://www.sec.gov/Archives/edgar/data/310764/000119312526453635/d101928d8k.htm) |
+| 8-K | 2026-10-29 | 2.02, 9.01 | [0000310764-26-000059](https://www.sec.gov/Archives/edgar/data/310764/000031076426000059/syk-20261029.htm) |
+| 8-K | 2026-10-06 | 5.02, 7.01, 9.01 | [0001193125-26-414956](https://www.sec.gov/Archives/edgar/data/310764/000119312526414956/d84795d8k.htm) |
+| 8-K | 2026-07-30 | 2.02, 9.01 | [0000310764-26-000048](https://www.sec.gov/Archives/edgar/data/310764/000031076426000048/syk-20260730.htm) |
+| 8-K | 2026-06-26 | 8.01, 9.01 | [0000310764-26-000041](https://www.sec.gov/Archives/edgar/data/310764/000031076426000041/syk-20260626.htm) |
+| 8-K | 2026-05-20 | 5.02, 9.01 | [0001193125-26-232643](https://www.sec.gov/Archives/edgar/data/310764/000119312526232643/d51680d8k.htm) |
+| 8-K | 2026-05-08 | 5.07 | [0000310764-26-000029](https://www.sec.gov/Archives/edgar/data/310764/000031076426000029/syk-20260506.htm) |
+| 8-K | 2026-04-30 | 2.02, 9.01 | [0000310764-26-000025](https://www.sec.gov/Archives/edgar/data/310764/000031076426000025/syk-20260430.htm) |
+| 8-K/A | 2026-04-09 | 1.05, 7.01 | [0001193125-26-149607](https://www.sec.gov/Archives/edgar/data/310764/000119312526149607/d112875d8ka.htm) |
+| 8-K | 2026-03-23 | 7.01, 9.01 | [0001193125-26-118634](https://www.sec.gov/Archives/edgar/data/310764/000119312526118634/d94012d8k.htm) |
+| 8-K | 2026-03-12 | 7.01 | [0001193125-26-104431](https://www.sec.gov/Archives/edgar/data/310764/000119312526104431/d101097d8k.htm) |
+| 8-K | 2026-03-11 | 8.01 | [0001193125-26-102460](https://www.sec.gov/Archives/edgar/data/310764/000119312526102460/d76279d8k.htm) |
+| 8-K | 2026-01-29 | 2.02, 9.01 | [0000310764-26-000006](https://www.sec.gov/Archives/edgar/data/310764/000031076426000006/syk-20260129.htm) |
+
+- The Item 1.05 cyber filing is there: 8-K/A, filed 2026-04-09.
+- The 2026-03-11 Item 8.01 filing is marked "possible cyber disclosure, unconfirmed".
+- The live `https://verita-impact.vercel.app/filings` endpoint gave the same answer for the same input, apart from the `as_of` time.
+- The `www.sec.gov` pages behind the links were not opened. The links were compared with the SEC API.
+
+## Signal check
+
+The MCP server has no verify tool, so the free `GET /engine/v1/signal/{hash}` on `devnode.telegraphprotocol.com` was used. It returned:
+
+- `verification`: `{"algorithm": "keccak256", "commitment": "payload", "verified": true}`. This is the node's own check; the hash was not recomputed separately.
+- `miner_slug` `verita-impact`, `subnet_id` `7085`, the question above, and status `success`.
+- The stored answer equals the MCP `raw_result`, except that the MCP server cut the last 34 characters of `summary`.
+
+## Problems found (2026-12-26)
+
+The node reshapes each answer into the intent's four fields. `entity`, `filing_count` and `urls` were right. **`filings` was wrong**, although `field_status` says `ok`:
+
+```json
+{
+  "entity": "STRYKER CORP",
+  "filing_count": 13,
+  "filings": [
+    "Material Cybersecurity Incidents",
+    "Results of Operations and Financial Condition",
+    "Departure or Election of Directors or Certain Officers",
+    "Regulation FD Disclosure",
+    "Financial Statements and Exhibits",
+    "Other Events",
+    "Submission of Matters to a Vote of Security Holders"
+  ],
+  "urls": [
+    "https://www.sec.gov/Archives/edgar/data/310764/000119312526453635/d101928d8k.htm",
+    "https://www.sec.gov/Archives/edgar/data/310764/000031076426000059/syk-20261029.htm",
+    "… 11 more, all 13 match the table above"
+  ]
+}
+```
+
+- `filings` holds 7 item titles instead of 13 filings, so it does not line up with `urls` and shows no dates.
+- Likely cause: the intent expects `filings` to be a list of titles, and this miner returns a list of objects. Not proven. Dates and forms are only in `raw_result`.
+- `summary` lists the newest 5 filings and then "and 8 more", so it does not mention the Item 1.05 filing.
+- `telegraph_account` still showed 3 asks after this run. The $0.01 appears in the balance, but not in its list of recent asks.
+
+## Registration status on 2026-12-26
+
+`GET /api/miners/7085/validation`: registration `active`, intent `routable: true`. The grading state is **`inconclusive`**, with 0 questions asked: "could not be validated on our side within 24h0m0s (last cause: adapter)". So the miner is live, but it has not passed a graded validation. The intent has no ranking yet.
+
+---
+
 # Telegraph MCP run: 2026-12-24 (UTC)
 
 **Outcome: one paid ask through the Telegraph MCP server returned an answer, a signal hash and a receipt, for $0.01.**
