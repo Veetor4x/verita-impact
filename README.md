@@ -29,7 +29,7 @@ curl -s -XPOST $URL/filings -H 'content-type: application/json' -d '{"entity":"M
 
 **`form`** (optional): any EDGAR form, an 8-K item (`Item 1.05`) or `cyber`. Empty means 10-K, 10-Q, 8-K, 20-F, 40-F and 6-K.
 
-Each filing has `form, filed, accepted_at` (New York time, as on EDGAR), `report_date, is_amendment, items, accession_number, url, cyber`. The answer also has `status` (`found`, `none_found`, `company_not_found`, `ambiguous_company`), `reason`, `summary` and `notes`.
+Each filing has `title` (one line: form, date, items), `form, filed, accepted_at` (New York time, as on EDGAR), `report_date, is_amendment, items, accession_number, url, cyber`. The answer also has `status` (`found`, `none_found`, `company_not_found`, `ambiguous_company`), `reason`, `summary` and `notes`.
 
 **How periods are matched.** A year or quarter with a 10-K / 10-Q means the period the report *covers*; year N is the fiscal year ending in calendar year N. For 8-Ks, and whenever you write "filed in", it means the filing date. The answer's `period` says which was used.
 

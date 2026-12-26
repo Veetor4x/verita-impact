@@ -41,10 +41,10 @@ section{margin-top:28px}h2{font-size:clamp(28px,6vw,40px)}h2+p{margin:8px 0 18px
 
 const select = (id: string, list: [string, string][], v: string) => `<select id="${id}" name="${id}">${list.map(([x, t]) => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
 
-type Filing = { form: string; filed: string; items: { item: string; title: string | null }[]; url: string; cyber: { confirmed: boolean } | null };
+type Filing = { form: string; filed: string; items: { item: string; name: string | null }[]; url: string; cyber: { confirmed: boolean } | null };
 function card(f: Filing): string {
   const tag = f.cyber ? (f.cyber.confirmed ? '<span class="tag">Confirmed cyber filing</span>' : '<span class="tag maybe">Possible cyber filing</span>') : '';
-  const base = f.form.replace(/\/A$/, ''), titles = f.items.filter((i) => i.item !== '9.01').map((i) => i.title ?? `Item ${i.item}`).join(', ');
+  const base = f.form.replace(/\/A$/, ''), titles = f.items.filter((i) => i.item !== '9.01').map((i) => i.name ?? `Item ${i.item}`).join(', ');
   return `<article class="box card">${tag}<h3>${esc(day(f.filed))}</h3><p>${esc(MEANING[base] ?? 'Filing')}, form ${esc(f.form)}${f.form.endsWith('/A') ? ' (an update to an earlier one)' : ''}${titles ? `<br>${esc(titles)}` : ''}</p><a class="open" href="${esc(secUrl(f.url))}" target="_blank" rel="noopener">Open the official document</a></article>`;
 }
 

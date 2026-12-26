@@ -149,3 +149,19 @@ test('a company with "Companies" in its name is still one company', async () => 
   try { assert.equal((await findFilings({ entity: 'What is the latest 10-K of The Williams Companies?' })).entity, 'WILLIAMS COMPANIES, INC.'); }
   finally { globalThis.fetch = realFetch; if (realContact === undefined) delete process.env.SEC_CONTACT_EMAIL; else process.env.SEC_CONTACT_EMAIL = realContact; }
 });
+
+test('each filing has its own title, item names are not called title, and the summary names an older cyber filing', async () => {
+  const { findFilings } = await import('../src/filings.js');
+  const realFetch = globalThis.fetch; const realContact = process.env.SEC_CONTACT_EMAIL; process.env.SEC_CONTACT_EMAIL = 'test@example.com';
+  const n = 7, fill = (v: string) => Array(n).fill(v);
+  const recent = { form: ['8-K', '8-K', '8-K', '8-K', '8-K', '8-K', '8-K/A'], filingDate: ['2026-09-01', '2026-09-01', '2026-08-01', '2026-07-01', '2026-06-01', '2026-05-01', '2026-04-09'], reportDate: fill(''), acceptanceDateTime: fill(''), items: [...Array(6).fill('2.02,9.01'), '1.05,7.01'], accessionNumber: Array.from({ length: n }, (_, i) => `1-26-${i}`), primaryDocument: fill('k.htm') };
+  globalThis.fetch = (async (url: any) => (String(url).includes('/submissions/') ? new Response(JSON.stringify({ name: 'Example Corp', filings: { recent, files: [] } })) : new Response('', { status: 404 }))) as any;
+  try {
+    const a = await findFilings({ entity: 'CIK 7654321', period: '2026-01-01 to 2026-12-01', form: '8-K' });
+    const titles: string[] = []; // every "title" at any depth, the way the network collects them
+    JSON.stringify(a.filings, (k, v) => { if (k === 'title') titles.push(v); return v; });
+    assert.equal(titles.length, n); assert.equal(new Set(titles).size, n);
+    assert.equal(titles[6], '8-K/A filed 2026-04-09: Item 1.05 Material Cybersecurity Incidents; Item 7.01 Regulation FD Disclosure (1-26-6)');
+    assert.match(a.summary, /1 of them reports a material cybersecurity incident \(Item 1\.05\): 8-K\/A filed 2026-04-09\./);
+  } finally { globalThis.fetch = realFetch; if (realContact === undefined) delete process.env.SEC_CONTACT_EMAIL; else process.env.SEC_CONTACT_EMAIL = realContact; }
+});
