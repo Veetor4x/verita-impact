@@ -1,3 +1,55 @@
+# Re-test after the `title` change: 2026-12-27 (UTC)
+
+**Outcome: the fix is not confirmed.** The reshaped `filings` field was 7 item titles before PR #11. It is now `null`, with status `unavailable`. Two identical paid asks gave the same result.
+
+Telegraph's docs define `unavailable` as "The parser did not answer in time or is down" ([engine ask](https://anjoman.ai/docs/using/engine-ask)). So this run shows neither that the `title` change works nor that it fails.
+
+The question, params, tool (`telegraph_ask_miner`), server settings and client script were the same as in the 2026-12-26 run below.
+
+| Check | Before (2026-12-26) | After (2026-12-27, both asks) |
+|---|---|---|
+| Reshaped `filings` | 7 item titles, status `ok` | `null`, status `unavailable` |
+| One line per filing, same order as `urls` | No | **No** |
+| Reshaped `urls` | 13, right | 13, right |
+| Miner's own `filings` (`raw_result`) | 13, right, no `title` | 13, right, each with its own `title`, same order as `urls` |
+| `summary` names the Item 1.05 filing | No | **Yes**: "1 of them reports a material cybersecurity incident (Item 1.05): 8-K/A filed 2026-04-09." |
+
+Exact reshaped output, the same in both asks (`urls` shortened here):
+
+```json
+{
+  "entity": "STRYKER CORP",
+  "filing_count": 13,
+  "filings": null,
+  "urls": ["https://www.sec.gov/Archives/edgar/data/310764/000119312526453635/d101928d8k.htm", "… 12 more"]
+}
+```
+
+```json
+"field_status": { "entity": "ok", "filing_count": "ok", "filings": "unavailable", "urls": "ok" }
+```
+
+First title in the miner's own answer, for comparison:
+
+> 8-K filed 2026-11-09: Item 5.02 Departure or Election of Directors or Certain Officers; Item 7.01 Regulation FD Disclosure; Item 9.01 Financial Statements and Exhibits (0001193125-26-453635)
+
+| | Ask 1 | Ask 2 |
+|---|---|---|
+| Sent (UTC) | 2026-12-27T07:31:55.755Z | 2026-12-27T07:32:44.115Z |
+| Time taken | 34.3 s | 32.6 s |
+| Miner | `verita-impact`, id 7085 | `verita-impact`, id 7085 |
+| Signal hash | `0x3cc86719c9cdcfdb9f4678ddd030fe09c0a556bd4ad34444f6ef4db939c7a786` | `0x86883add0887c9dc86aecca2692556cb61bee41fc38aa267fc3ac807efc0d46b` |
+| Receipt hash | `0xf8890dc3c338a99b59a1f50dba6b04152d7139d856b63daf9bd43573bc4bcdbf` | `0xbdb6919ef1a0c34197b62f45dc5758acceaa25c763e4e66b46b6fb98c5b3d3b1` |
+| Cost | $0.01 test USDC | $0.01 test USDC |
+
+- Total: 2 paid asks, $0.02. `spendable_usd` went from 1.92 to 1.90.
+- The free signal endpoint returned `verified: true`, `verita-impact` and `7085` for both hashes.
+- The 13 filings match the SEC's submissions API on form, date, items and accession number.
+- Both asks took about three times as long as the 10.8 s on 2026-12-26. The cause is not known.
+- Why the parser did not answer for this one field is not known. The other three fields were filled in both times.
+
+---
+
 # verita-impact answers through Telegraph MCP: 2026-12-26 (UTC)
 
 **Outcome: verita-impact (id 7085) answered a paid ask sent through the Telegraph MCP server, for $0.01 of test USDC. Its answer matches SEC records: 13 of 13 filings.**
