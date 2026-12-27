@@ -4,6 +4,8 @@ A [Telegraph](https://anjoman.ai) **miner** for one intent, `REGULATORY_FILING_M
 
 No LLM, no API keys, no database. Everything returned is read live from SEC EDGAR. If something is missing you get `null` and a reason.
 
+**Demo video (3 min 37 s):** https://youtu.be/UNLr-7YVi7E
+
 ## Try it (no code)
 
 Open **https://verita-impact.vercel.app**, type a company, pick a time, press **Look it up**. Each result links to the official SEC document. The page runs the same search as the miner.
